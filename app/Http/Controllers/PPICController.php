@@ -1264,13 +1264,11 @@ class PPICController extends Controller
             $logTimestamp = date('Y-m-d H:i:s', strtotime($request->plan_date . ' ' . date('H:i:s')));
             $noProdRef = 'WOS-WELD-' . date('YmdHis');
 
-            // CEK APAKAH PART MEMILIKI BOM (RESEP KOMPONEN)
             $boms = Schema::hasTable('part_boms')
                 ? DB::table('part_boms')->where('parent_part_no', $cleanPart)->get()
                 : collect();
 
             if ($boms->isEmpty()) {
-                // CARA LAMA (1:1)
                 $fg = DB::table('finished_goods')->where('part_no', $cleanPart)->first();
                 $wipStock = $fg ? (int)$fg->welding_stock : 0;
 
@@ -1280,7 +1278,14 @@ class PPICController extends Controller
 
                 DB::table('finished_goods')->where('part_no', $cleanPart)->decrement('welding_stock', $total_target);
             } else {
-                // CARA BARU (BOM) - Validasi semua komponen terlebih dahulu
+                // Jika BOM hanya berisi RM tanpa komponen WIP, validasi stok WIP part induknya sendiri
+                if ($boms->where('source_type', 'WIP')->isEmpty()) {
+                    $availInduk = (int)(DB::table('finished_goods')->where('part_no', $cleanPart)->value('welding_stock') ?? 0);
+                    if ($availInduk < $total_target) {
+                        throw new \Exception("❌ STOK WIP [{$cleanPart}] KURANG! Butuh {$total_target} Pcs, Tersedia {$availInduk} Pcs.");
+                    }
+                }
+
                 foreach ($boms as $bom) {
                     $needQty = $total_target * (int)$bom->qty_per_unit;
 
@@ -1301,7 +1306,11 @@ class PPICController extends Controller
                     }
                 }
 
-                // Eksekusi pemotongan stok semua komponen BOM
+                // Potong WIP part induk jika BOM hanya berisi RM
+                if ($boms->where('source_type', 'WIP')->isEmpty()) {
+                    DB::table('finished_goods')->where('part_no', $cleanPart)->decrement('welding_stock', $total_target);
+                }
+
                 foreach ($boms as $bom) {
                     $needQty = $total_target * (int)$bom->qty_per_unit;
 
@@ -1320,7 +1329,6 @@ class PPICController extends Controller
                             $take = min((int)$rm->stock_pcs, $rem);
                             DB::table('rm_stocks')->where('id', $rm->id)->decrement('stock_pcs', $take);
 
-                            // CATAT OUT RM KE rm_production_logs AGAR KEBACA DI INVENTORY TRACE
                             DB::table('rm_production_logs')->insert([
                                 'rm_stock_id'   => $rm->id,
                                 'material_code' => $bom->component_code,
@@ -1336,20 +1344,20 @@ class PPICController extends Controller
             }
 
             DB::table('welding_plans')->insert([
-                'plan_date'     => $request->plan_date, 
-                'part_no'       => $cleanPart, 
-                'customer_code' => $actualCustomerCode, 
-                'line_code'     => $request->line_code, 
-                'manpower'      => $request->manpower ?? 1, 
+                'plan_date'     => $request->plan_date,
+                'part_no'       => $cleanPart,
+                'customer_code' => $actualCustomerCode,
+                'line_code'     => $request->line_code,
+                'manpower'      => $request->manpower ?? 1,
                 'process_qty'   => $request->process_qty ?? 1,
-                'qty_lot'       => $request->qty_lot ?? 200, 
+                'qty_lot'       => $request->qty_lot ?? 200,
                 'cap_per_hour'  => $request->cap_per_hour ?? 320,
-                's1_plan_reg'   => $request->s1_plan_reg ?? 0, 
+                's1_plan_reg'   => $request->s1_plan_reg ?? 0,
                 's1_plan_ot'    => $request->s1_plan_ot ?? 0,
-                's2_plan_reg'   => $request->s2_plan_reg ?? 0, 
+                's2_plan_reg'   => $request->s2_plan_reg ?? 0,
                 's2_plan_ot'    => $request->s2_plan_ot ?? 0,
-                'dandory_time'  => $request->dandory_time ?? 15, 
-                'created_at'    => $logTimestamp, 
+                'dandory_time'  => $request->dandory_time ?? 15,
+                'created_at'    => $logTimestamp,
                 'updated_at'    => now()
             ]);
 
@@ -1364,7 +1372,7 @@ class PPICController extends Controller
                     'line_id'       => $mesin_id,
                     'part_no'       => $cleanPart,
                     'shift'         => 'Pagi',
-                    'qty_masuk'     => $target_s1, 
+                    'qty_masuk'     => $target_s1,
                     'status'        => 'PROSES',
                     'keterangan'    => $ket,
                     'created_at'    => $logTimestamp,
@@ -1427,7 +1435,7 @@ class PPICController extends Controller
             }
 
             $existingBatches = $batchQuery->get();
-            
+
             $isStarted = $existingBatches->contains(function($b) {
                 return $b->qty_ok > 0 || $b->qty_ng > 0 || $b->status === 'COMPLETED';
             });
@@ -1451,6 +1459,10 @@ class PPICController extends Controller
                 if ($boms->isEmpty()) {
                     DB::table('finished_goods')->where('part_no', $plan->part_no)->increment('welding_stock', $old_total);
                 } else {
+                    if ($boms->where('source_type', 'WIP')->isEmpty()) {
+                        DB::table('finished_goods')->where('part_no', $plan->part_no)->increment('welding_stock', $old_total);
+                    }
+
                     foreach ($boms as $bom) {
                         $returnQty = $old_total * (int)$bom->qty_per_unit;
                         if ($bom->source_type === 'WIP') {
@@ -1476,7 +1488,7 @@ class PPICController extends Controller
                     DB::table('welding_batches')->whereIn('id', $existingBatches->pluck('id'))->delete();
                 }
                 DB::table('welding_plans')->where('id', $id)->delete();
-                
+
                 DB::commit();
                 return redirect()->back()->with('success', "✅ Jadwal Welding Berhasil Dibatalkan (Target 0). Seluruh stok komponen (WIP/RM) dikembalikan ke Gudang!");
             }
@@ -1488,7 +1500,7 @@ class PPICController extends Controller
                     if ($selisih > 0) {
                         $fg = DB::table('finished_goods')->where('part_no', $plan->part_no)->first();
                         $wipStock = $fg ? (int)$fg->welding_stock : 0;
-                        
+
                         if ($wipStock < $selisih) {
                             throw new \Exception("❌ REVISI DITOLAK! Sisa stok WIP di gudang hanya {$wipStock} Pcs, tidak cukup untuk menambah {$selisih} Pcs.");
                         }
@@ -1497,6 +1509,18 @@ class PPICController extends Controller
                         DB::table('finished_goods')->where('part_no', $plan->part_no)->increment('welding_stock', abs($selisih));
                     }
                 } else {
+                    if ($boms->where('source_type', 'WIP')->isEmpty()) {
+                        if ($selisih > 0) {
+                            $availInduk = (int)(DB::table('finished_goods')->where('part_no', $plan->part_no)->value('welding_stock') ?? 0);
+                            if ($availInduk < $selisih) {
+                                throw new \Exception("❌ REVISI DITOLAK! WIP [{$plan->part_no}] kurang. Butuh +{$selisih} Pcs, Sisa {$availInduk} Pcs.");
+                            }
+                            DB::table('finished_goods')->where('part_no', $plan->part_no)->decrement('welding_stock', $selisih);
+                        } else {
+                            DB::table('finished_goods')->where('part_no', $plan->part_no)->increment('welding_stock', abs($selisih));
+                        }
+                    }
+
                     foreach ($boms as $bom) {
                         $diffQty = abs($selisih) * (int)$bom->qty_per_unit;
                         if ($selisih > 0) {
@@ -1550,12 +1574,12 @@ class PPICController extends Controller
             }
 
             DB::table('welding_plans')->where('id', $id)->update([
-                's1_plan_reg'  => $request->s1_plan_reg ?? 0, 
+                's1_plan_reg'  => $request->s1_plan_reg ?? 0,
                 's1_plan_ot'   => $request->s1_plan_ot ?? 0,
-                's2_plan_reg'  => $request->s2_plan_reg ?? 0, 
+                's2_plan_reg'  => $request->s2_plan_reg ?? 0,
                 's2_plan_ot'   => $request->s2_plan_ot ?? 0,
-                'cap_per_hour' => $request->cap_per_hour ?? $plan->cap_per_hour, 
-                'dandory_time' => $request->dandory_time ?? $plan->dandory_time, 
+                'cap_per_hour' => $request->cap_per_hour ?? $plan->cap_per_hour,
+                'dandory_time' => $request->dandory_time ?? $plan->dandory_time,
                 'updated_at'   => now()
             ]);
 
