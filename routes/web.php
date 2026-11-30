@@ -200,6 +200,7 @@ Route::post('/ppic/bom/store', [PPICController::class, 'bomStore'])->name('ppic.
 Route::delete('/ppic/bom/{id}', [PPICController::class, 'bomDestroy'])->name('ppic.bom.destroy');
 // REVISI / UPDATE WOS WELDING
 Route::put('/ppic/welding/mps/update/{id}', [App\Http\Controllers\PPICController::class, 'updateWosWelding'])->name('ppic.welding.update_wos');
+Route::post('/welding-stock/update/{id}', [App\Http\Controllers\WeldingStockController::class, 'updateStock'])->name('welding.stock.update');
 // ROUTE WELDING YANG WAJIB ADA BIAR BUTTON TIDAK ERROR
 Route::put('/ppic/welding/mps/update/{id}', [App\Http\Controllers\PPICController::class, 'updateWosWelding'])->name('ppic.welding.update_wos');
 Route::get('/ppic/welding/wos/print/{date}/{line_code}', [App\Http\Controllers\PPICController::class, 'printWosWelding'])->name('ppic.welding.print_wos');

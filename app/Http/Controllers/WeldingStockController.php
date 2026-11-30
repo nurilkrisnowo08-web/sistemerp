@@ -19,7 +19,16 @@ class WeldingStockController extends Controller
         $outMap = $this->getMappedWeldingOut($date, $date);
 
         $inventoryWelding = DB::table('finished_goods')
-            ->select('part_no', 'part_name', 'customer', 'welding_stock as live_stock')
+            ->select(
+                'id',
+                'part_no',
+                'part_name',
+                'customer',
+                'welding_stock as live_stock',
+                'needs_per_day',
+                'min_stock_pcs',
+                'max_stock_pcs'
+            )
             ->where(function($q) {
                 $q->where('welding_stock', '>', 0)
                   ->orWhereExists(function ($query) {
@@ -323,6 +332,29 @@ class WeldingStockController extends Controller
             });
 
         return view('welding.welding_history_weldig', compact('historyData', 'startDate', 'endDate', 'searchWos'));
+    }
+
+    /**
+     * 7. UPDATE STOCK WIP, DELIVERY PER DAY & MIN/MAX
+     */
+    public function updateStock(Request $request, $id)
+    {
+        $request->validate([
+            'welding_stock' => 'required|integer|min:0',
+            'needs_per_day' => 'nullable|integer|min:0',
+            'min_stock_pcs' => 'nullable|integer|min:0',
+            'max_stock_pcs' => 'nullable|integer|min:0',
+        ]);
+
+        DB::table('finished_goods')->where('id', $id)->update([
+            'welding_stock' => (int) $request->welding_stock,
+            'needs_per_day' => (int) ($request->needs_per_day ?? 0),
+            'min_stock_pcs' => (int) ($request->min_stock_pcs ?? 0),
+            'max_stock_pcs' => (int) ($request->max_stock_pcs ?? 0),
+            'updated_at'    => now(),
+        ]);
+
+        return back()->with('success', 'Data Stok WIP, Delivery/Day & Min-Max berhasil diperbarui!');
     }
 
     /**

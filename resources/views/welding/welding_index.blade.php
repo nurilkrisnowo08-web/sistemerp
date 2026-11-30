@@ -178,7 +178,11 @@
                         <td class="font-mono" style="color: var(--brand-return);">+{{ number_format($inv->in_r) }}</td>
                         <td class="text-danger font-mono">-{{ number_format($inv->out) }}</td>
                         <td class="text-primary font-weight-black" style="font-size: 18px; font-family: 'Orbitron'; background: #f8fafc;">{{ number_format($inv->live_stock) }}</td>
-                        <td class="text-right pr-4">
+                        <td class="text-right pr-4" style="white-space: nowrap;">
+                            <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 font-weight-bold shadow-sm text-white mr-1"
+                                onclick="openEditWip({{ $inv->id }}, '{{ trim($inv->part_no) }}', {{ $inv->live_stock ?? 0 }}, {{ $inv->needs_per_day ?? 0 }}, {{ $inv->min_stock_pcs ?? 0 }}, {{ $inv->max_stock_pcs ?? 0 }})">
+                                <i class="fas fa-edit mr-1"></i> EDIT
+                            </button>
                             <button class="btn btn-dark btn-sm rounded-pill px-3 font-weight-bold shadow-sm" onclick="quickTake('{{ trim($inv->part_no) }}')">TAKE</button>
                         </td>
                     </tr>
@@ -419,6 +423,53 @@
 </div>
 @endforeach
 
+{{-- MODAL EDIT STOK WIP, DELIVERY/DAY & MIN/MAX --}}
+<div class="modal fade" id="modalEditWip" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 22px; overflow: hidden;">
+            <div class="modal-header bg-dark text-white border-0 py-3 px-4">
+                <h6 class="modal-title font-weight-bold text-uppercase mb-0" style="font-family: 'Orbitron'; letter-spacing: 0.8px;">
+                    <i class="fas fa-edit text-warning mr-2"></i> Edit WIP — <span id="editWipPartLabel" class="text-info"></span>
+                </h6>
+                <button type="button" class="close text-white" data-dismiss="modal" style="opacity: 1;"><span>&times;</span></button>
+            </div>
+            <form id="formEditWip" method="POST">
+                @csrf
+                <div class="modal-body p-4">
+                    <div class="form-group">
+                        <label class="small font-weight-bold text-uppercase text-muted">Quantity / Live Stock WIP (Pcs)</label>
+                        <input type="number" name="welding_stock" id="edit_welding_stock" class="form-control font-mono" min="0" required style="border-radius: 12px; font-size: 16px;">
+                    </div>
+                    <div class="form-group">
+                        <label class="small font-weight-bold text-uppercase text-muted">Delivery / Needs Per Day (Pcs)</label>
+                        <input type="number" name="needs_per_day" id="edit_needs_per_day" class="form-control font-mono" min="0" style="border-radius: 12px;">
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="form-group mb-0">
+                                <label class="small font-weight-bold text-uppercase text-muted">Min Stock (Pcs)</label>
+                                <input type="number" name="min_stock_pcs" id="edit_min_stock_pcs" class="form-control font-mono" min="0" style="border-radius: 12px;">
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group mb-0">
+                                <label class="small font-weight-bold text-uppercase text-muted">Max Stock (Pcs)</label>
+                                <input type="number" name="max_stock_pcs" id="edit_max_stock_pcs" class="form-control font-mono" min="0" style="border-radius: 12px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4 font-weight-bold" data-dismiss="modal">BATAL</button>
+                    <button type="submit" class="btn btn-primary btn-cyber rounded-pill px-4">
+                        <i class="fas fa-save mr-1"></i> SIMPAN
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @include('welding.welding_modals')
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -526,6 +577,18 @@
     function quickTake(partNo) {
         $('#part_select').val(partNo);
         $('#modalDeployWelding').modal('show');
+    }
+
+    function openEditWip(id, partNo, liveStock, needsPerDay, minStock, maxStock) {
+        $('#editWipPartLabel').text(partNo);
+        $('#edit_welding_stock').val(liveStock);
+        $('#edit_needs_per_day').val(needsPerDay);
+        $('#edit_min_stock_pcs').val(minStock);
+        $('#edit_max_stock_pcs').val(maxStock);
+
+        let actionUrl = "{{ route('welding.stock.update', ':id') }}".replace(':id', id);
+        $('#formEditWip').attr('action', actionUrl);
+        $('#modalEditWip').modal('show');
     }
 </script>
 @endsection
