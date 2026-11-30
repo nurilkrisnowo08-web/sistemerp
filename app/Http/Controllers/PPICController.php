@@ -2010,21 +2010,30 @@ class PPICController extends Controller
                 ? DB::table('part_boms')->where('parent_part_no', $cleanPart)->get()
                 : collect();
 
+            // Helper: jika part berakhiran -A4 dan stok WIP-nya 0, otomatis cek part regulernya (tanpa -A4)
+            $wipPartCode = $cleanPart;
+            $availWipInduk = (int)(DB::table('finished_goods')->where('part_no', $cleanPart)->value('welding_stock') ?? 0);
+            if ($availWipInduk === 0 && str_ends_with(strtoupper($cleanPart), '-A4')) {
+                $basePart = preg_replace('/-A4$/i', '', $cleanPart);
+                $availBase = (int)(DB::table('finished_goods')->where('part_no', $basePart)->value('welding_stock') ?? 0);
+                if ($availBase > 0) {
+                    $wipPartCode = $basePart;
+                    $availWipInduk = $availBase;
+                }
+            }
+
             $bomDetails = [];
 
             if ($boms->isEmpty()) {
-                $fg = DB::table('finished_goods')->where('part_no', $cleanPart)->first();
-                $wipStock = $fg ? (int)$fg->welding_stock : 0;
+                $wipStock = $availWipInduk;
             } else {
                 $maxBuildable = null;
 
-                // Jika BOM hanya berisi RM (Nut/Baut) tanpa komponen WIP,
-                // otomatis tampilkan & validasi stok WIP milik part induknya sendiri
                 if ($boms->where('source_type', 'WIP')->isEmpty()) {
-                    $availWipInduk = (int)(DB::table('finished_goods')->where('part_no', $cleanPart)->value('welding_stock') ?? 0);
+                    $wipPartName = DB::table('parts')->where('part_no', $wipPartCode)->value('part_name') ?? ($partData->part_name ?? '-');
                     $bomDetails[] = [
-                        'component_code'  => $cleanPart,
-                        'component_name'  => $partData->part_name ?? '-',
+                        'component_code'  => $wipPartCode,
+                        'component_name'  => $wipPartName,
                         'source_type'     => 'WIP',
                         'qty_per_unit'    => 1,
                         'available_stock' => $availWipInduk,
@@ -2067,7 +2076,6 @@ class PPICController extends Controller
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
-
     /**
      * =======================================================
      * 13. INVENTORY TRACEABILITY HUB
