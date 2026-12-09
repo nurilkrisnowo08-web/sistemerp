@@ -34,6 +34,13 @@
     .b-panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #f1f5f9; padding-bottom: 15px; }
     .b-panel-title { font-size: 14px; font-weight: 900; color: #2b3674; margin: 0; display: flex; align-items: center; gap: 8px; text-transform: uppercase; }
 
+    /* Scroll container untuk chart banyak part */
+    .chart-scroll-wrap { width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+    .chart-scroll-wrap::-webkit-scrollbar { height: 7px; }
+    .chart-scroll-wrap::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+    .chart-scroll-wrap::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    .chart-scroll-wrap::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
     .wos-table-wrapper { max-height: 420px; overflow-y: auto; overflow-x: auto; border-radius: 8px; border: 1px solid #e2e8f0; padding-bottom: 15px; }
     .wos-table-wrapper::-webkit-scrollbar { width: 8px; height: 8px; }
     .wos-table-wrapper::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
@@ -50,7 +57,7 @@
 
 <div class="container-fluid py-4 animate__animated animate__fadeIn">
     
-    {{-- 1. HEADER & ACTIONS ✨ --}}
+    {{-- 1. HEADER & ACTIONS --}}
     <div class="dashboard-header animate__animated animate__fadeInDown">
         <div class="title-area">
             <h1>OVERALL INVENTORY HUB</h1>
@@ -65,7 +72,7 @@
         </div>
     </div>
 
-    {{-- 2. SMART ALERT TICKER ✨ --}}
+    {{-- 2. SMART ALERT TICKER --}}
     @if(isset($shortageParts) && $shortageParts->count() > 0 || isset($shortageRm) && $shortageRm->count() > 0)
     <div class="alert-ticker">
         <div class="alert-badge"><i class="fas fa-exclamation-circle mr-1"></i> STOK KRITIS</div>
@@ -175,9 +182,11 @@
         <div class="col-xl-6 mb-4 mb-xl-0">
             <div class="b-panel">
                 <div class="b-panel-header">
-                    <h3 class="b-panel-title"><i class="fas fa-chart-column text-primary"></i> Monitoring Stok FG</h3>
+                    <h3 class="b-panel-title"><i class="fas fa-chart-column text-primary"></i> Monitoring Stok FG ({{ count($labels ?? []) }} Part)</h3>
                 </div>
-                <div id="stockChart" style="flex: 1; min-height: 300px;"></div>
+                <div class="chart-scroll-wrap" style="flex: 1; min-height: 320px;">
+                    <div id="stockChart" style="min-height: 320px;"></div>
+                </div>
             </div>
         </div>
         
@@ -186,7 +195,9 @@
                 <div class="b-panel-header">
                     <h3 class="b-panel-title"><i class="fas fa-truck-fast text-success"></i> Pengiriman Aktual vs Target WOS (Hari Ini)</h3>
                 </div>
-                <div id="deliveryChart" style="flex: 1; min-height: 300px;"></div>
+                <div class="chart-scroll-wrap" style="flex: 1; min-height: 320px;">
+                    <div id="deliveryChart" style="min-height: 320px;"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -196,17 +207,21 @@
         <div class="col-md-6 mb-4 mb-md-0">
             <div class="b-panel">
                 <div class="b-panel-header">
-                    <h3 class="b-panel-title"><i class="fas fa-pallet text-warning"></i> Grafik Raw Material (Lembar)</h3>
+                    <h3 class="b-panel-title"><i class="fas fa-pallet text-warning"></i> Grafik Raw Material (Lembar) ({{ count($rmLabels ?? []) }})</h3>
                 </div>
-                <div id="rmChart" style="min-height: 280px;"></div>
+                <div class="chart-scroll-wrap" style="min-height: 300px;">
+                    <div id="rmChart" style="min-height: 300px;"></div>
+                </div>
             </div>
         </div>
         <div class="col-md-6">
             <div class="b-panel">
                 <div class="b-panel-header">
-                    <h3 class="b-panel-title"><i class="fas fa-fire text-danger"></i> Grafik WIP Welding (Pcs)</h3>
+                    <h3 class="b-panel-title"><i class="fas fa-fire text-danger"></i> Grafik WIP Welding (Pcs) ({{ count($wipLabels ?? []) }} Part)</h3>
                 </div>
-                <div id="wipChart" style="min-height: 280px;"></div>
+                <div class="chart-scroll-wrap" style="min-height: 300px;">
+                    <div id="wipChart" style="min-height: 300px;"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -215,6 +230,11 @@
 
 <script>
     const commonFont = 'Plus Jakarta Sans';
+
+    function getDynamicWidth(count, minWidth = 480, pxPerItem = 68) {
+        if (!count || count <= 8) return '100%';
+        return Math.max(minWidth, count * pxPerItem) + 'px';
+    }
 
     // 1. CHART PRODUKSI (WOS PLAN VS ACTUAL OK & NG)
     const prodLbl = @json($prodLabels ?? []);
@@ -234,7 +254,7 @@
             plotOptions: { bar: { columnWidth: '60%', borderRadius: 4 } },
             colors: ['#05CD99', '#EE5D50', '#4318FF'], 
             dataLabels: { enabled: false },
-            xaxis: { categories: prodLbl, labels: { style: { fontWeight: 700, fontSize: '10px' } } },
+            xaxis: { categories: prodLbl, labels: { rotate: -35, rotateAlways: prodLbl.length > 8, style: { fontWeight: 700, fontSize: '10px' } } },
             yaxis: { labels: { style: { fontWeight: 800, fontFamily: 'JetBrains Mono' } } },
             legend: { position: 'top', fontWeight: 700 },
             grid: { strokeDashArray: 4, borderColor: '#e2e8f0' }
@@ -243,23 +263,26 @@
         document.querySelector("#prodChart").innerHTML = "<div class='text-center text-muted font-italic mt-5 pt-5'>Belum ada Plan WOS di area ini.</div>";
     }
 
-    // 2. CHART DELIVERY HARI INI (BAR CHART) ✨
+    // 2. CHART DELIVERY HARI INI (BAR CHART)
     const delvLbl = @json($deliveryChartLabels ?? []);
     const delvAct = @json($deliveryChartActual ?? []);
     const delvTar = @json($deliveryChartTarget ?? []);
 
     if (delvLbl.length > 0) {
-        new ApexCharts(document.querySelector("#deliveryChart"), {
+        const delvEl = document.querySelector("#deliveryChart");
+        delvEl.style.width = getDynamicWidth(delvLbl.length);
+
+        new ApexCharts(delvEl, {
             series: [
                 { name: "Aktual Pengiriman (SJ)", type: 'column', data: delvAct },
                 { name: "Target WOS Delivery", type: 'column', data: delvTar }
             ],
-            chart: { height: 320, toolbar: { show: false }, fontFamily: commonFont },
+            chart: { height: 320, width: delvEl.style.width, toolbar: { show: false }, fontFamily: commonFont },
             plotOptions: { bar: { columnWidth: '50%', borderRadius: 4 } },
             stroke: { show: true, width: 2, colors: ['transparent'] },
             colors: ['#05CD99', '#4318FF'],
             dataLabels: { enabled: false },
-            xaxis: { categories: delvLbl, labels: { style: { fontWeight: 700, fontSize: '10px' } } },
+            xaxis: { categories: delvLbl, labels: { rotate: -35, rotateAlways: delvLbl.length > 8, style: { fontWeight: 700, fontSize: '10px' } } },
             yaxis: { labels: { style: { fontWeight: 700, fontFamily: 'JetBrains Mono' } } },
             legend: { position: 'top', fontWeight: 700 },
             grid: { strokeDashArray: 4, borderColor: '#e2e8f0' }
@@ -268,23 +291,26 @@
         document.querySelector("#deliveryChart").innerHTML = "<div class='text-center text-muted font-italic mt-5 pt-5'>Belum ada data WOS Delivery atau pengiriman hari ini.</div>";
     }
 
-    // 3. CHART FG: COMBO BAR (AKTUAL) & LINE (MINIMUM)
+    // 3. CHART FG: COMBO BAR (AKTUAL) & LINE (MINIMUM) - SEMUA PART
     const lblParts = @json($labels ?? []);
     const dataActual = @json($actStockData ?? []);
     const dataMin = @json($minStockData ?? []);
 
     if (lblParts.length > 0) {
-        new ApexCharts(document.querySelector("#stockChart"), {
+        const fgEl = document.querySelector("#stockChart");
+        fgEl.style.width = getDynamicWidth(lblParts.length);
+
+        new ApexCharts(fgEl, {
             series: [
                 { name: 'Stok Aktual', type: 'column', data: dataActual },
                 { name: 'Batas Minimum', type: 'line', data: dataMin }
             ],
-            chart: { height: 320, toolbar: { show: false }, fontFamily: commonFont },
+            chart: { height: 320, width: fgEl.style.width, toolbar: { show: false }, fontFamily: commonFont },
             stroke: { width: [0, 4], curve: 'smooth' },
             plotOptions: { bar: { columnWidth: '50%', borderRadius: 4 } },
             colors: ['#4318FF', '#EE5D50'],
             dataLabels: { enabled: false },
-            xaxis: { categories: lblParts, labels: { style: { fontWeight: 700, fontSize: '10px' } } },
+            xaxis: { categories: lblParts, labels: { rotate: -35, rotateAlways: lblParts.length > 8, style: { fontWeight: 700, fontSize: '10px' } } },
             yaxis: { labels: { style: { fontWeight: 800, fontFamily: 'JetBrains Mono' } } },
             legend: { position: 'top', fontWeight: 700 },
             grid: { strokeDashArray: 4, borderColor: '#e2e8f0' }
@@ -293,23 +319,26 @@
         document.querySelector("#stockChart").innerHTML = "<div class='text-center text-muted font-italic mt-5 pt-5'>Tidak ada data stok FG.</div>";
     }
 
-    // 4. CHART RM: COMBO BAR (AKTUAL) & LINE (MINIMUM)
+    // 4. CHART RM: COMBO BAR (AKTUAL) & LINE (MINIMUM) - SEMUA MATERIAL
     const rmLabels = @json($rmLabels ?? []);
     const rmData = @json($rmStockData ?? []);
     const rmMin = @json($rmMinData ?? []);
 
     if (rmLabels.length > 0) {
-        new ApexCharts(document.querySelector("#rmChart"), {
+        const rmEl = document.querySelector("#rmChart");
+        rmEl.style.width = getDynamicWidth(rmLabels.length);
+
+        new ApexCharts(rmEl, {
             series: [
                 { name: 'Sisa RM', type: 'column', data: rmData },
                 { name: 'Batas Kritis', type: 'line', data: rmMin }
             ],
-            chart: { height: 280, toolbar: { show: false }, fontFamily: commonFont },
+            chart: { height: 300, width: rmEl.style.width, toolbar: { show: false }, fontFamily: commonFont },
             stroke: { width: [0, 3], curve: 'straight', dashArray: [0, 5] },
             plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
             colors: ['#FFCE20', '#EE5D50'],
             dataLabels: { enabled: false },
-            xaxis: { categories: rmLabels, labels: { style: { fontWeight: 700, fontSize: '9px' } } },
+            xaxis: { categories: rmLabels, labels: { rotate: -35, rotateAlways: rmLabels.length > 8, style: { fontWeight: 700, fontSize: '9px' } } },
             yaxis: { labels: { style: { fontWeight: 800, fontFamily: 'JetBrains Mono' } } },
             legend: { position: 'top', fontWeight: 700 },
             grid: { strokeDashArray: 4, borderColor: '#e2e8f0' }
@@ -318,23 +347,26 @@
         document.querySelector("#rmChart").innerHTML = "<div class='text-center text-muted font-italic mt-5 pt-4'>Tidak ada data stok RM.</div>";
     }
 
-    // 5. CHART WIP: COMBO BAR (AKTUAL) & LINE (MINIMUM)
+    // 5. CHART WIP: COMBO BAR (AKTUAL) & LINE (MINIMUM) - SEMUA PART
     const wipLabels = @json($wipLabels ?? []);
     const wipData = @json($wipData ?? []);
     const wipMin = @json($wipMinData ?? []);
 
     if (wipLabels.length > 0) {
-        new ApexCharts(document.querySelector("#wipChart"), {
+        const wipEl = document.querySelector("#wipChart");
+        wipEl.style.width = getDynamicWidth(wipLabels.length);
+
+        new ApexCharts(wipEl, {
             series: [
                 { name: 'Stok WIP', type: 'column', data: wipData },
                 { name: 'Buffer Min', type: 'line', data: wipMin }
             ],
-            chart: { height: 280, toolbar: { show: false }, fontFamily: commonFont },
+            chart: { height: 300, width: wipEl.style.width, toolbar: { show: false }, fontFamily: commonFont },
             stroke: { width: [0, 3], curve: 'straight', dashArray: [0, 5] },
             plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
             colors: ['#EE5D50', '#a3aed1'],
             dataLabels: { enabled: false },
-            xaxis: { categories: wipLabels, labels: { style: { fontWeight: 700, fontSize: '9px' } } },
+            xaxis: { categories: wipLabels, labels: { rotate: -35, rotateAlways: wipLabels.length > 8, style: { fontWeight: 700, fontSize: '9px' } } },
             yaxis: { labels: { style: { fontWeight: 800, fontFamily: 'JetBrains Mono' } } },
             legend: { position: 'top', fontWeight: 700 },
             grid: { strokeDashArray: 4, borderColor: '#e2e8f0' }

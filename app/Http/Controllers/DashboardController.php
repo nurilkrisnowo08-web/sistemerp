@@ -160,40 +160,50 @@ class DashboardController extends Controller
         } catch (\Exception $e) { }
 
         // ==========================================
-        // 6. CHART INVENTORY (FG, RM, WIP)
+        // 6. CHART INVENTORY (FG, RM, WIP) - SEMUA PART
         // ==========================================
         $labels = []; $actStockData = []; $minStockData = []; 
         $rmLabels = []; $rmStockData = []; $rmMinData = [];
         $wipLabels = []; $wipData = []; $wipMinData = [];
         $customersList = DB::table('parts')->distinct()->pluck('customer_code');
         
+        // Chart FG: ambil semua part di finished_goods (terfilter customer jika dipilih)
         $queryChart = DB::table('finished_goods')
             ->leftJoin('parts', 'finished_goods.part_no', '=', 'parts.part_no')
-            ->select('finished_goods.part_no', 'finished_goods.actual_stock', 'finished_goods.min_stock_pcs');
-        if ($selectedCustomer) $queryChart->where('parts.customer_code', $selectedCustomer);
-        else $queryChart->limit(10); 
+            ->select('finished_goods.part_no', 'finished_goods.actual_stock', 'finished_goods.min_stock_pcs')
+            ->orderBy('finished_goods.part_no', 'asc');
+        if ($selectedCustomer) {
+            $queryChart->where('parts.customer_code', $selectedCustomer);
+        }
         $chartData = $queryChart->get();
         $labels = $chartData->pluck('part_no')->toArray();
-        $actStockData = $chartData->pluck('actual_stock')->toArray();
-        $minStockData = $chartData->pluck('min_stock_pcs')->toArray();
+        $actStockData = $chartData->pluck('actual_stock')->map(fn($v) => (int)$v)->toArray();
+        $minStockData = $chartData->pluck('min_stock_pcs')->map(fn($v) => (int)$v)->toArray();
 
-        $queryRm = DB::table('rm_stocks')->select('material_code', DB::raw('SUM(stock_pcs) as total_stock'))->where('stock_pcs', '>', 0);
-        if ($selectedCustomer) $queryRm->where('customer', $selectedCustomer);
-        else $queryRm->limit(10);
-        $rmChart = $queryRm->groupBy('material_code')->get();
+        // Chart RM: ambil semua material di rm_stocks (terfilter customer jika dipilih)
+        $queryRm = DB::table('rm_stocks')
+            ->select('material_code', DB::raw('SUM(stock_pcs) as total_stock'))
+            ->groupBy('material_code')
+            ->orderBy('material_code', 'asc');
+        if ($selectedCustomer) {
+            $queryRm->where('customer', $selectedCustomer);
+        }
+        $rmChart = $queryRm->get();
         $rmLabels = $rmChart->pluck('material_code')->toArray();
-        $rmStockData = $rmChart->pluck('total_stock')->toArray();
+        $rmStockData = $rmChart->pluck('total_stock')->map(fn($v) => (int)$v)->toArray();
         $rmMinData = array_fill(0, count($rmLabels), 100);
 
+        // Chart WIP: ambil semua part di finished_goods (terfilter customer jika dipilih)
         $queryWip = DB::table('finished_goods')
             ->leftJoin('parts', 'finished_goods.part_no', '=', 'parts.part_no')
             ->select('finished_goods.part_no', 'finished_goods.welding_stock')
-            ->where('finished_goods.welding_stock', '>', 0);
-        if ($selectedCustomer) $queryWip->where('parts.customer_code', $selectedCustomer);
-        else $queryWip->limit(10);
+            ->orderBy('finished_goods.part_no', 'asc');
+        if ($selectedCustomer) {
+            $queryWip->where('parts.customer_code', $selectedCustomer);
+        }
         $wipChart = $queryWip->get();
         $wipLabels = $wipChart->pluck('part_no')->toArray();
-        $wipData = $wipChart->pluck('welding_stock')->toArray();
+        $wipData = $wipChart->pluck('welding_stock')->map(fn($v) => (int)$v)->toArray();
         $wipMinData = array_fill(0, count($wipLabels), 50);
 
         return view('dashboard', compact(
