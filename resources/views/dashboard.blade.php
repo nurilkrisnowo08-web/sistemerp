@@ -16,8 +16,27 @@
     .title-area h1 { font-weight: 900; letter-spacing: -1px; color: #2b3674; margin: 0; font-size: 28px; text-transform: uppercase; }
     .title-area p { font-size: 12px; font-weight: 700; color: #a3aed1; margin: 2px 0 0 0; }
     
-    /* Tombol Refresh Baru Pengganti Filter Lama */
-    .btn-refresh { background: var(--primary); color: white; border: none; border-radius: 50rem; font-weight: 800; font-size: 12px; padding: 10px 20px; box-shadow: 0 4px 10px rgba(67, 24, 255, 0.2); transition: all 0.3s ease; }
+    .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .customer-filter-select {
+        background: #ffffff;
+        color: #2b3674;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 50rem;
+        font-weight: 800;
+        font-size: 12px;
+        padding: 9px 18px;
+        min-width: 195px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .customer-filter-select:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.14);
+    }
+
+    .btn-refresh { background: var(--primary); color: white; border: none; border-radius: 50rem; font-weight: 800; font-size: 12px; padding: 10px 20px; box-shadow: 0 4px 10px rgba(67, 24, 255, 0.2); transition: all 0.3s ease; cursor: pointer; }
     .btn-refresh:hover { background: #2b12a8; transform: translateY(-2px); }
 
     .alert-ticker { background: #fff5f5; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 20px; display: flex; align-items: center; gap: 15px; margin-bottom: 25px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
@@ -57,19 +76,36 @@
 
 <div class="container-fluid py-4 animate__animated animate__fadeIn">
     
-    {{-- 1. HEADER & ACTIONS --}}
+    {{-- 1. HEADER, DROPDOWN FILTER CUSTOMER & ACTIONS --}}
     <div class="dashboard-header animate__animated animate__fadeInDown">
         <div class="title-area">
             <h1>OVERALL INVENTORY HUB</h1>
             <p>Sistem Pemantauan Gudang FG, RM, WIP & Delivery Terpadu</p>
         </div>
         
-        {{-- FILTER LAMA DIHAPUS, DIGANTI TOMBOL REFRESH --}}
-        <div>
-            <button class="btn-refresh" onclick="location.reload()">
+        <form method="GET" action="{{ url()->current() }}" id="dashboardFilterForm" class="header-actions m-0">
+            @if(request('date'))
+                <input type="hidden" name="date" value="{{ request('date') }}">
+            @endif
+            @if(request('area'))
+                <input type="hidden" name="area" value="{{ request('area') }}">
+            @endif
+
+            <select name="customer" id="customerFilter" class="customer-filter-select" onchange="this.form.submit()">
+                <option value="">ALL CUSTOMER</option>
+                @foreach(($customersList ?? collect()) as $cust)
+                    @if(!empty(trim($cust)))
+                        <option value="{{ $cust }}" {{ ($selectedCustomer ?? '') == $cust ? 'selected' : '' }}>
+                            {{ strtoupper($cust) }}
+                        </option>
+                    @endif
+                @endforeach
+            </select>
+
+            <button type="button" class="btn-refresh" onclick="location.reload()">
                 <i class="fas fa-sync-alt mr-1"></i> REFRESH DATA
             </button>
-        </div>
+        </form>
     </div>
 
     {{-- 2. SMART ALERT TICKER --}}
