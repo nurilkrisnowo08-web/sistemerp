@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Login - ASALTA MRP SYSTEM</title>
     
     {{-- Font & Icons --}}
@@ -23,10 +24,9 @@
             min-height: 100vh;
         }
         
-        /* ✨ KIRI: BACKGROUND GAMBAR PT ASALTA ✨ */
+        /* KIRI: BACKGROUND GAMBAR PT ASALTA */
         .login-sidebar {
             flex: 1.2; 
-            /* ✨ FIX: Menggunakan file pt.jpg dari folder lokal aslimu ✨ */
             background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(37, 99, 235, 0.7)), 
                         url('{{ asset("public/admin/img/pt.jpg") }}') no-repeat center center;
             background-size: cover;
@@ -54,7 +54,7 @@
             max-width: 550px;
         }
 
-        /* ✨ KANAN: FORM LOGIN BERSIH ✨ */
+        /* KANAN: FORM LOGIN BERSIH */
         .login-main {
             flex: 1; 
             display: flex;
@@ -99,7 +99,6 @@
             letter-spacing: 1px;
         }
         
-        /* Desain Input ala Bubble/Pill */
         .form-control {
             border-radius: 12px;
             padding: 14px 18px;
@@ -123,7 +122,6 @@
             font-weight: 500;
         }
         
-        /* Tombol Login */
         .btn-login {
             background: #2563eb;
             color: white;
@@ -150,7 +148,6 @@
             top: .15rem;
         }
 
-        /* ✨ RESPONSIVE UNTUK HP ✨ */
         @media (max-width: 992px) {
             .login-sidebar { display: none; } 
             .login-main { max-width: 100%; }
@@ -158,14 +155,14 @@
     </style>
 </head>
 <body>
-    <div class="login-wrapper animate__animated animate__fadeIn">
+    <div class="login-wrapper">
         
         {{-- KIRI: BAGIAN GAMBAR DAN TEKS SISTEM --}}
         <div class="login-sidebar">
             <div class="mb-4">
                 <span class="badge badge-light px-3 py-2 text-primary shadow-sm" style="border-radius: 50rem; font-weight: 800; letter-spacing: 1px;"></span>
             </div>
-            <h1>INDUSTRIAL PT ASALTA MANDIRI AGUNG<br><br>.</h1>
+            <h1>INDUSTRIAL PT ASALTA MANDIRI AGUNG</h1>
             <p>Sistem Perencanaan Kebutuhan Material (MRP) Terpadu untuk menunjang produktivitas, pemantauan inventaris, dan efisiensi lantai produksi PT Asalta Mandiri Agung.</p>
             
             <div style="position: absolute; bottom: 40px; left: 5rem; opacity: 0.5;">
@@ -177,7 +174,6 @@
         <div class="login-main">
             <div class="form-container">
                 <div class="brand-logo">
-                    {{-- Logo Asalta --}}
                     <img src="{{ asset('public/admin/img/Logo-asalta.png') }}" alt="Logo" onerror="this.outerHTML='<i class=\'fas fa-industry text-primary\' style=\'font-size: 2.5rem;\'></i>'">
                     <h2>ASALTA <span style="color:#2563eb;">MRP</span></h2>
                 </div>
@@ -185,9 +181,16 @@
                 <h4 style="font-weight: 800; color: #1e293b; margin-bottom: 5px;">Welcome Back!</h4>
                 <p style="color: #64748b; font-weight: 600; font-size: 0.95rem; margin-bottom: 35px;">Silakan otentikasi identitas Anda.</p>
 
+                @if(session('error'))
+                    <div class="alert alert-danger font-weight-bold" style="border-radius: 12px; font-size: 0.85rem;">
+                        <i class="fas fa-exclamation-triangle mr-1"></i> {{ session('error') }}
+                    </div>
+                @endif
+
                 {{-- FORM LOGIN --}}
-                <form method="POST" action="{{ route('login') }}">
+                <form id="loginForm" method="POST" action="{{ url('/login') }}">
                     @csrf
+                    <input type="hidden" name="_token" value="{{ csrf_token() }}">
                     
                     <div class="form-group mb-4">
                         <label>Username / Email</label>
@@ -205,10 +208,8 @@
                         @enderror
                     </div>
 
-                    {{-- Remember Me --}}
                     <div class="form-group d-flex align-items-center mb-4">
                         <div class="custom-control custom-checkbox">
-                            {{-- ✨ name="remember" adalah kunci utama agar Laravel otomatis menyimpan sesi ✨ --}}
                             <input type="checkbox" class="custom-control-input" id="customCheck" name="remember" {{ old('remember') ? 'checked' : '' }}>
                             <label class="custom-control-label" for="customCheck" style="text-transform: none; font-weight: 600; font-size: 0.9rem; letter-spacing: 0; color: #64748b; cursor: pointer;">
                                 Ingat sesi login saya
@@ -229,5 +230,16 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // Pastikan token terbaru ikut tersinkron jika form disubmit setelah lama idle
+        document.getElementById('loginForm').addEventListener('submit', function() {
+            const metaToken = document.querySelector('meta[name="csrf-token"]');
+            const hiddenToken = this.querySelector('input[name="_token"]');
+            if (metaToken && hiddenToken && metaToken.content) {
+                hiddenToken.value = metaToken.content;
+            }
+        });
+    </script>
 </body>
 </html>
