@@ -190,8 +190,7 @@ Route::middleware(['auth', 'role:staff_ppic,kepala_ppic'])->group(function () {
     Route::post('/rm/store-batch', [RmController::class, 'storeBatch'])->name('rm.store_batch');
     Route::post('/rm-incoming', [RmController::class, 'incomingStore'])->name('rm.incoming');
     Route::post('/rm-production-out', [RmController::class, 'productionStore'])->name('rm.production_out');
-    Route::post('/rm/assign-part', [RmController::class, 'assignPart'])->name('rm.assign_part_to_unit');
-
+   Route::post('/rm/assign-part', [RmController::class, 'assignPart'])->name('rm.assign_part_to_unit');
     Route::get('/stock-fg/create', [FgController::class, 'create'])->name('fg.create');
     Route::post('/stock-fg/store', [FgController::class, 'store'])->name('fg.store');
     Route::post('/fg/send-to-po', [FgController::class, 'sendToPo'])->name('fg.send_to_po');
