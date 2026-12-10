@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/po/get-parts/{customer_code}', [PurchaseOrderController::class, 'getPartsByCustomer']);
     Route::get('/get-parts-and-specs/{customer}', [RmController::class, 'getPartsAndSpecs'])->name('rm.get_parts_specs');
     Route::get('/get-rm-data/{customer}', [RmController::class, 'getPartsAndSpecs']);
+    Route::get('/production/get-parts/{customer}', [RmController::class, 'getPartsAndSpecs']);
     Route::get('/produksi/get-specs/{customer}', [ProduksiController::class, 'getSpecsByCustomer']);
     Route::get('/produksi/get-parts-by-spec', [ProduksiController::class, 'getPartsBySpec']);
     Route::get('/produksi/get-part-detail/{code}', [ProduksiController::class, 'getPartDetail']);
@@ -135,13 +136,22 @@ Route::middleware('auth')->group(function () {
     Route::get('/planning/ppic-welding/quality', [PPICController::class, 'weldingQualityHub'])->name('ppic.welding.quality');
     Route::get('/planning/welding-master/lines', [WeldingMasterController::class, 'lineIndex'])->name('welding.master.lines');
     Route::get('/planning/welding-master/ng', [WeldingMasterController::class, 'ngIndex'])->name('welding.master.ng');
+
+    // DATA REGISTRY (LIHAT INDEX & SHOW BISA DIAKSES STAFF PPIC & KEPALA PPIC)
+    Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+    Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+    Route::get('/parts', [PartController::class, 'index'])->name('parts.index');
+    Route::get('/parts/{part}', [PartController::class, 'show'])->name('parts.show');
+    Route::get('/line', [LineController::class, 'index'])->name('line.index');
+    Route::get('/line/{line}', [LineController::class, 'show'])->name('line.show');
+    Route::get('/fg-daily', [DailyFgController::class, 'index'])->name('fg-daily.index');
+    Route::get('/fg-daily/{fg_daily}', [DailyFgController::class, 'show'])->name('fg-daily.show');
 });
 
 /*
 |--------------------------------------------------------------------------
 | 4. INPUT PRODUKSI (STAMPING TERMINAL & WELDING TERMINAL)
 |--------------------------------------------------------------------------
-| Role produksi hanya boleh mengisi data di Stamping Terminal & Welding Terminal.
 */
 Route::middleware(['auth', 'role:produksi,kepala_ppic'])->group(function () {
     Route::post('/welding/deploy', [WeldingStockController::class, 'deployWelding'])->name('welding.deploy');
@@ -157,7 +167,6 @@ Route::middleware(['auth', 'role:produksi,kepala_ppic'])->group(function () {
 |--------------------------------------------------------------------------
 | 5. INPUT QUALITY GATE
 |--------------------------------------------------------------------------
-| Role quality hanya boleh mengisi / memproses di Quality Gate.
 */
 Route::middleware(['auth', 'role:quality,kepala_ppic'])->group(function () {
     Route::post('/quality-control-approve/{type}/{id}', [QualityGateController::class, 'approve'])->name('quality.approve');
@@ -166,9 +175,9 @@ Route::middleware(['auth', 'role:quality,kepala_ppic'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| 6. INPUT ADMINISTRASI & LOGISTIK (STAFF PPIC & KEPALA PPIC - TANPA EDIT/HAPUS)
+| 6. INPUT ADMINISTRASI, LOGISTIK & TAMBAH DATA REGISTER (STAFF PPIC & KEPALA PPIC)
 |--------------------------------------------------------------------------
-| Staff PPIC bisa membuka semua kamar dan input data PPIC/Logistik, tapi tidak boleh edit/hapus.
+| Staff PPIC bisa membuka kamar & menambah data, tapi tidak boleh edit/hapus.
 */
 Route::middleware(['auth', 'role:staff_ppic,kepala_ppic'])->group(function () {
     Route::post('/po-customer/store', [PurchaseOrderController::class, 'store'])->name('po.store');
@@ -181,6 +190,7 @@ Route::middleware(['auth', 'role:staff_ppic,kepala_ppic'])->group(function () {
     Route::post('/rm/store-batch', [RmController::class, 'storeBatch'])->name('rm.store_batch');
     Route::post('/rm-incoming', [RmController::class, 'incomingStore'])->name('rm.incoming');
     Route::post('/rm-production-out', [RmController::class, 'productionStore'])->name('rm.production_out');
+    Route::post('/rm/assign-part', [RmController::class, 'assignPart'])->name('rm.assign_part_to_unit');
 
     Route::get('/stock-fg/create', [FgController::class, 'create'])->name('fg.create');
     Route::post('/stock-fg/store', [FgController::class, 'store'])->name('fg.store');
@@ -193,6 +203,16 @@ Route::middleware(['auth', 'role:staff_ppic,kepala_ppic'])->group(function () {
     Route::post('/ppic/sto/store', [PPICController::class, 'storeStoMasal'])->name('ppic.sto.store');
     Route::put('/ppic/resume-batch/{id}', [PPICController::class, 'resumeBatch'])->name('ppic.resume_batch');
     Route::put('/ppic/close-batch/{id}', [PPICController::class, 'closeBatch'])->name('ppic.close_batch');
+
+    // Create / Store Data Register (Staff PPIC boleh tambah, edit/hapus hanya Kepala PPIC)
+    Route::get('/customers/create', [CustomerController::class, 'create'])->name('customers.create');
+    Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
+    Route::get('/parts/create', [PartController::class, 'create'])->name('parts.create');
+    Route::post('/parts', [PartController::class, 'store'])->name('parts.store');
+    Route::get('/line/create', [LineController::class, 'create'])->name('line.create');
+    Route::post('/line', [LineController::class, 'store'])->name('line.store');
+    Route::get('/fg-daily/create', [DailyFgController::class, 'create'])->name('fg-daily.create');
+    Route::post('/fg-daily', [DailyFgController::class, 'store'])->name('fg-daily.store');
 });
 
 /*
@@ -237,10 +257,22 @@ Route::middleware(['auth', 'role:kepala_ppic'])->group(function () {
     Route::post('/welding-stock/update/{id}', [WeldingStockController::class, 'updateStock'])->name('welding.stock.update');
     Route::put('/inventory-welding/update-master', [WeldingStockController::class, 'updateMaster'])->name('welding.update_master');
 
-    Route::resource('customers', CustomerController::class);
-    Route::resource('parts', PartController::class);
-    Route::resource('line', LineController::class);
-    Route::resource('fg-daily', DailyFgController::class);
+    // Edit & Hapus Data Register (Hanya Kepala PPIC)
+    Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
+    Route::match(['put', 'patch'], '/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+    Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+
+    Route::get('/parts/{part}/edit', [PartController::class, 'edit'])->name('parts.edit');
+    Route::match(['put', 'patch'], '/parts/{part}', [PartController::class, 'update'])->name('parts.update');
+    Route::delete('/parts/{part}', [PartController::class, 'destroy'])->name('parts.destroy');
+
+    Route::get('/line/{line}/edit', [LineController::class, 'edit'])->name('line.edit');
+    Route::match(['put', 'patch'], '/line/{line}', [LineController::class, 'update'])->name('line.update');
+    Route::delete('/line/{line}', [LineController::class, 'destroy'])->name('line.destroy');
+
+    Route::get('/fg-daily/{fg_daily}/edit', [DailyFgController::class, 'edit'])->name('fg-daily.edit');
+    Route::match(['put', 'patch'], '/fg-daily/{fg_daily}', [DailyFgController::class, 'update'])->name('fg-daily.update');
+    Route::delete('/fg-daily/{fg_daily}', [DailyFgController::class, 'destroy'])->name('fg-daily.destroy');
 
     Route::put('/monitoring-produksi/update-result/{id}', [ProduksiController::class, 'updateResult'])->name('produksi.update_result');
     Route::post('/produksi/update-result/{id}', [ProduksiController::class, 'updateResult'])->name('produksi.updateResult');
