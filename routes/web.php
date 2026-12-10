@@ -15,7 +15,7 @@ use App\Http\Controllers\{
 | 1. TOOLS & CACHE CLEANER
 |--------------------------------------------------------------------------
 */
-Route::get('/bersihkan-sistem', function () {
+Route::get('/bersihkan-sistem', function() {
     \Artisan::call('route:clear');
     \Artisan::call('view:clear');
     \Artisan::call('config:clear');
@@ -28,7 +28,7 @@ Route::get('/bersihkan-sistem', function () {
 |--------------------------------------------------------------------------
 */
 Route::middleware('guest')->group(function () {
-    Route::get('/', fn () => redirect('/login'));
+    Route::get('/', fn() => redirect('/login'));
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
@@ -39,10 +39,8 @@ Route::middleware('guest')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| 3. AREA SEMUA ROLE LOGIN (LIHAT SEMUA KAMAR + AJAX DROPDOWN)
+| 3. JALUR AJAX, SINKRONISASI & LIHAT SEMUA KAMAR (SEMUA ROLE LOGIN)
 |--------------------------------------------------------------------------
-| Semua role (kepala_ppic, staff_ppic, produksi, quality) bisa membuka & melihat
-| halaman/kamar sistem. Aksi edit/hapus/input khusus dikunci sesuai role.
 */
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -50,12 +48,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [AuthController::class, 'profile'])->name('profile');
     Route::post('/profile/update', [AuthController::class, 'updateProfile'])->name('profile.update');
 
-    // JALUR SINKRONISASI AJAX / DROPDOWN
+    // JALUR SINKRONISASI DATA (FIX DROPDOWN SAI/TMMIN)
     Route::get('/get-parts/{customer_code}', [PurchaseOrderController::class, 'getParts'])->name('po.get-parts');
     Route::get('/po/get-parts/{customer_code}', [PurchaseOrderController::class, 'getPartsByCustomer']);
     Route::get('/get-parts-and-specs/{customer}', [RmController::class, 'getPartsAndSpecs'])->name('rm.get_parts_specs');
     Route::get('/get-rm-data/{customer}', [RmController::class, 'getPartsAndSpecs']);
-    Route::get('/production/get-parts/{customer}', [RmController::class, 'getPartsAndSpecs']);
     Route::get('/produksi/get-specs/{customer}', [ProduksiController::class, 'getSpecsByCustomer']);
     Route::get('/produksi/get-parts-by-spec', [ProduksiController::class, 'getPartsBySpec']);
     Route::get('/produksi/get-part-detail/{code}', [ProduksiController::class, 'getPartDetail']);
@@ -67,7 +64,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/planning/ppic/check-wip-stock/{part_no}', [PPICController::class, 'checkWipStockAjax'])->name('ppic.checkWipStock');
     Route::get('/wos-delivery/check-stock/{part_no}', [DeliveryController::class, 'wosCheckStock'])->name('delivery.wos.checkStock');
 
-    // HALAMAN / KAMAR LIHAT (VIEW / HISTORY / PRINT / MONITORING)
+    // HALAMAN / KAMAR BACA (VIEW / HISTORY / PRINT / MONITORING) UNTUK SEMUA ROLE
     Route::get('/inventory-welding', [WeldingStockController::class, 'index'])->name('welding.index');
     Route::get('/welding-vault', [WeldingStockController::class, 'history'])->name('welding.history');
     Route::get('/welding-history-prod', [WeldingStockController::class, 'historyWelding'])->name('welding.history.weldig');
@@ -137,32 +134,30 @@ Route::middleware('auth')->group(function () {
     Route::get('/planning/ppic-welding/mps', [PPICController::class, 'weldingMps'])->name('ppic.welding.mps');
     Route::get('/planning/ppic-welding/quality', [PPICController::class, 'weldingQualityHub'])->name('ppic.welding.quality');
     Route::get('/planning/welding-master/lines', [WeldingMasterController::class, 'lineIndex'])->name('welding.master.lines');
-    Route::get('/planning/welding-master/ng', [WeldingMasterController::class, 'ngIndex'])->name('welding.master.ng_index');
+    Route::get('/planning/welding-master/ng', [WeldingMasterController::class, 'ngIndex'])->name('welding.master.ng');
 });
 
 /*
 |--------------------------------------------------------------------------
-| 4. INPUT PRODUKSI (HANYA ROLE: produksi & kepala_ppic)
+| 4. INPUT PRODUKSI (STAMPING TERMINAL & WELDING TERMINAL)
 |--------------------------------------------------------------------------
-| Produksi hanya bisa mengisi data di Stamping Terminal & Welding Terminal.
+| Role produksi hanya boleh mengisi data di Stamping Terminal & Welding Terminal.
 */
 Route::middleware(['auth', 'role:produksi,kepala_ppic'])->group(function () {
-    // Stamping Terminal & Monitoring Produksi
-    Route::post('/monitoring-produksi/store', [ProduksiController::class, 'store'])->name('produksi.store');
-    Route::post('/stamping-production/store', [StampingController::class, 'store'])->name('stamping.store');
-    Route::put('/produksi/report-problem/{id}', [ProduksiController::class, 'reportProblem'])->name('produksi.report_problem');
-
-    // Welding Terminal
     Route::post('/welding/deploy', [WeldingStockController::class, 'deployWelding'])->name('welding.deploy');
     Route::put('/inventory-welding/start/{id}', [WeldingStockController::class, 'startWelding'])->name('welding.start');
     Route::put('/inventory-welding/finish/{id}', [WeldingStockController::class, 'finishWelding'])->name('welding.finish');
+
+    Route::post('/monitoring-produksi/store', [ProduksiController::class, 'store'])->name('produksi.store');
+    Route::post('/stamping-production/store', [StampingController::class, 'store'])->name('stamping.store');
+    Route::put('/produksi/report-problem/{id}', [ProduksiController::class, 'reportProblem'])->name('produksi.report_problem');
 });
 
 /*
 |--------------------------------------------------------------------------
-| 5. INPUT QUALITY GATE (HANYA ROLE: quality & kepala_ppic)
+| 5. INPUT QUALITY GATE
 |--------------------------------------------------------------------------
-| Quality hanya bisa mengisi/approve/cetak label di Quality Gate.
+| Role quality hanya boleh mengisi / memproses di Quality Gate.
 */
 Route::middleware(['auth', 'role:quality,kepala_ppic'])->group(function () {
     Route::post('/quality-control-approve/{type}/{id}', [QualityGateController::class, 'approve'])->name('quality.approve');
@@ -171,9 +166,9 @@ Route::middleware(['auth', 'role:quality,kepala_ppic'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| 6. INPUT ADMINISTRASI / PPIC (staff_ppic & kepala_ppic - TANPA EDIT/HAPUS)
+| 6. INPUT ADMINISTRASI & LOGISTIK (STAFF PPIC & KEPALA PPIC - TANPA EDIT/HAPUS)
 |--------------------------------------------------------------------------
-| Staff PPIC boleh input/tambah data PPIC & Logistik, tapi TIDAK boleh edit/hapus.
+| Staff PPIC bisa membuka semua kamar dan input data PPIC/Logistik, tapi tidak boleh edit/hapus.
 */
 Route::middleware(['auth', 'role:staff_ppic,kepala_ppic'])->group(function () {
     Route::post('/po-customer/store', [PurchaseOrderController::class, 'store'])->name('po.store');
@@ -202,12 +197,11 @@ Route::middleware(['auth', 'role:staff_ppic,kepala_ppic'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| 7. FULL ACCESS EDIT & HAPUS (HANYA ROLE: kepala_ppic)
+| 7. EDIT & HAPUS SEMUA DATA (HANYA KEPALA PPIC / ADMINISTRATOR)
 |--------------------------------------------------------------------------
-| Kepala PPIC adalah administrator penuh: bisa mengedit & menghapus semua data.
 */
 Route::middleware(['auth', 'role:kepala_ppic'])->group(function () {
-    // Edit & Hapus PO dan Delivery
+    // PO & Delivery Adjustments
     Route::put('/po/update-qty', [PurchaseOrderController::class, 'updateQty'])->name('po.update_qty');
     Route::put('/po/update-header/{po_number}', [PurchaseOrderController::class, 'updateHeader'])->name('po.update')->where('po_number', '.*');
     Route::get('/po/edit/{id}', [PurchaseOrderController::class, 'edit'])->name('po.edit');
@@ -215,7 +209,7 @@ Route::middleware(['auth', 'role:kepala_ppic'])->group(function () {
     Route::put('/delivery/update', [DeliveryController::class, 'update'])->name('delivery.update');
     Route::put('/wos-delivery/{id}', [DeliveryController::class, 'wosUpdateActual'])->name('delivery.wos.updateActual');
 
-    // Edit & Hapus Planning / WOS / BOM / Welding Master
+    // Planning, WOS, BOM & Welding Master Adjustments
     Route::match(['put', 'post'], '/planning/ppic/mps/wos/update/{id}', [PPICController::class, 'updateWos'])->name('ppic.wos.update');
     Route::put('/planning/mps/update-wos/{id}', [PPICController::class, 'updateWos']);
     Route::put('/ppic/welding/mps/update/{id}', [PPICController::class, 'updateWosWelding'])->name('ppic.welding.update_wos');
@@ -226,7 +220,7 @@ Route::middleware(['auth', 'role:kepala_ppic'])->group(function () {
     Route::post('/planning/welding-master/ng/store', [WeldingMasterController::class, 'ngStore'])->name('welding.master.ng_store');
     Route::delete('/planning/welding-master/ng/destroy/{id}', [WeldingMasterController::class, 'ngDestroy'])->name('welding.master.ng.destroy');
 
-    // Edit & Hapus RM, FG, Master Data, Produksi & Quality
+    // RM, FG, Master Data, Produksi & Quality Adjustments
     Route::post('/rm/store-master', [RmController::class, 'storeMasterSpec'])->name('rm.store_master');
     Route::post('/rm/store-master-spec', [RmController::class, 'storeMasterSpec'])->name('rm.store_master_spec');
     Route::put('/rm/store/update/{id}', [RmController::class, 'update'])->name('rm.update');
